@@ -1,0 +1,17 @@
+{
+  "users": [
+    {
+      "id": "a00084ba-c804-41bf-a950-45bd46b20e12",
+      "name": "Nasrin",
+      "nid": "122334455",
+      "phone": "01709090365",
+      "passwordHash": "$2a$10$mcdZPrOMK5yOknCDTQz5EOHpMsFOxQAnau43zTLWrbuSK0DdDZlge",
+      "role": "family",
+      "facePhoto": "/uploads/1786527417366-270179819.JPG",
+      "facePhotoVerified": true,
+      "createdAt": "2026-08-12T09:36:57.455Z"
+    }
+  ],
+  "reports": [],
+  "sightings": []
+}

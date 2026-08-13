@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Map — MPN</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="container">
+  <h1>Interactive Map</h1>
+  <p style="color:#6b6b6f">Red pins = last-seen locations. Blue pins = sighting reports.</p>
+  <div class="card">
+    <button id="proximityBtn">📍 Check missing persons near me (3 km)</button>
+    <div id="proximityResult" style="margin-top:10px"></div>
+  </div>
+  <div id="map"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/api.js"></script>
+<script>
+const map = L.map('map').setView([23.8103, 90.4125], 12); // Dhaka default center
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const redIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.6.0/images/marker-shadow.png',
+  iconSize: [25, 41], iconAnchor: [12, 41]
+});
+const blueIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.6.0/images/marker-shadow.png',
+  iconSize: [25, 41], iconAnchor: [12, 41]
+});
+
+async function loadMapData() {
+  const reports = await apiRequest('/api/reports');
+  reports.filter(r => r.lastSeenLat && r.lastSeenLng).forEach(r => {
+    L.marker([r.lastSeenLat, r.lastSeenLng], { icon: redIcon }).addTo(map)
+      .bindPopup(`<b>${r.fullName}</b><br>Last seen: ${r.lastSeenLocation}<br><a href="report-detail.html?id=${r.id}">View case</a>`);
+  });
+
+  const sightings = await apiRequest('/api/sightings');
+  sightings.forEach(s => {
+    L.marker([s.lat, s.lng], { icon: blueIcon }).addTo(map)
+      .bindPopup(`<b>Sighting</b><br>${s.note || ''}<br><a href="report-detail.html?id=${s.reportId}">View case</a>`);
+  });
+}
+loadMapData();
+
+document.getElementById('proximityBtn').addEventListener('click', () => {
+  const resultEl = document.getElementById('proximityResult');
+  if (!navigator.geolocation) return resultEl.textContent = 'Geolocation not supported.';
+  resultEl.textContent = 'Getting your location…';
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const { latitude, longitude } = pos.coords;
+    map.setView([latitude, longitude], 13);
+    L.marker([latitude, longitude]).addTo(map).bindPopup('You are here').openPopup();
+    const data = await apiRequest(`/api/sightings/nearby?lat=${latitude}&lng=${longitude}&radiusKm=3`);
+    if (data.count === 0) {
+      resultEl.innerHTML = `<div class="msg success">No open missing-person cases within 3 km right now.</div>`;
+    } else {
+      resultEl.innerHTML = `<div class="msg error">⚠ ${data.count} case(s) within 3 km!</div>` +
+        data.reports.map(r => `<p>• <a href="report-detail.html?id=${r.id}">${r.fullName}</a> — ${r.distanceKm.toFixed(2)} km away</p>`).join('');
+    }
+  }, () => resultEl.textContent = 'Could not get your location.');
+});
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>

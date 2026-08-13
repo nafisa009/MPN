@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Face Match — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="container" style="max-width:600px">
+  <div class="card">
+    <h1>AI Face-Recognition Search</h1>
+    <p style="color:#6b6b6f;font-size:0.88rem">
+      Upload a photo (e.g. of an unidentified patient, or someone found wandering) to search it
+      against active missing-person reports. <b>This demo uses a simulated match score</b> —
+      a production build would call a FaceNet/ArcFace model here.
+    </p>
+    <form id="matchForm">
+      <input type="file" id="photo" accept="image/*" required>
+      <button type="submit">Search</button>
+    </form>
+  </div>
+  <div id="results"></div>
+</div>
+<script src="js/api.js"></script>
+<script>
+document.getElementById('matchForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData();
+  fd.append('photo', document.getElementById('photo').files[0]);
+  const resultsEl = document.getElementById('results');
+  resultsEl.innerHTML = '<p>Searching…</p>';
+  try {
+    const data = await apiRequest('/api/reports/ai-match', { method: 'POST', body: fd, isForm: true });
+    resultsEl.innerHTML = `
+      <div class="msg success" style="margin-bottom:12px">${data.note}</div>
+      <div class="grid">
+        ${data.matches.map(m => `
+          <a class="report-card" href="report-detail.html?id=${m.report.id}">
+            <img src="${m.report.media?.[0] || ''}" onerror="this.style.display='none'">
+            <div class="body">
+              <h3>${m.report.fullName}</h3>
+              <p>Match score: <b>${m.matchScore}%</b></p>
+              <span class="badge ${m.report.status}">${m.report.status}</span>
+            </div>
+          </a>
+        `).join('')}
+      </div>
+    `;
+  } catch (err) {
+    resultsEl.innerHTML = `<div class="msg error">${err.message}</div>`;
+  }
+});
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>

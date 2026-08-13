@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Login — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="container" style="max-width:420px">
+  <div class="card">
+    <h1>Login</h1>
+    <div id="msg"></div>
+    <form id="loginForm">
+      <div>
+        <label>Phone</label>
+        <input type="text" id="phone" required>
+      </div>
+      <div>
+        <label>Password</label>
+        <input type="password" id="password" required>
+      </div>
+      <button type="submit">Login</button>
+    </form>
+    <p style="font-size:0.85rem;margin-top:12px">No account? <a href="register.html">Register here</a></p>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.innerHTML = '';
+  try {
+    const data = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: { phone: document.getElementById('phone').value, password: document.getElementById('password').value }
+    });
+    Auth.setSession(data.token, data.user);
+    window.location.href = 'dashboard.html';
+  } catch (err) {
+    msg.innerHTML = `<div class="msg error">${err.message}</div>`;
+  }
+});
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>

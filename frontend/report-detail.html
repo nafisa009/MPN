@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Case Detail — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="container">
+  <div id="content">Loading…</div>
+</div>
+<script src="js/api.js"></script>
+<script>
+const id = new URLSearchParams(window.location.search).get('id');
+const user = Auth.getUser();
+
+async function load() {
+  const r = await apiRequest(`/api/reports/${id}`);
+  const qr = await apiRequest(`/api/reports/${id}/qrcode`);
+  const sightings = await apiRequest(`/api/sightings?reportId=${id}`);
+
+  const canManage = user && (user.id === r.createdBy || ['police','hospital'].includes(user.role));
+  const canVerify = user && ['police','hospital'].includes(user.role);
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="row" style="align-items:flex-start">
+        <div style="flex:2">
+          <h1>${r.fullName} <span class="badge ${r.status}">${r.status}</span> ${r.verifiedByAuthority ? '✅ Verified' : ''}</h1>
+          <p><b>Age:</b> ${r.age ?? '—'} &nbsp; <b>Gender:</b> ${r.gender ?? '—'} &nbsp; <b>Height:</b> ${r.height ?? '—'}</p>
+          <p><b>Last seen:</b> ${r.lastSeenLocation}</p>
+          ${r.tattoo ? `<p><b>Marks/tattoo:</b> ${r.tattoo}</p>` : ''}
+          ${r.description ? `<p>${r.description}</p>` : ''}
+          <div class="grid">
+            ${(r.media || []).map(m => `<img src="${m}" style="width:100%;border-radius:8px">`).join('') || '<p style="color:#6b6b6f">No photos uploaded.</p>'}
+          </div>
+        </div>
+        <div class="qr-box" style="flex:1">
+          <p><b>Case QR Code</b></p>
+          <img src="${qr.qrDataUrl}">
+          <p style="font-size:0.75rem;word-break:break-all">${qr.profileUrl}</p>
+        </div>
+      </div>
+
+      ${canManage ? `
+        <div style="margin-top:12px">
+          <b>Update status:</b>
+          <select id="statusSelect">
+            <option ${r.status==='Missing'?'selected':''}>Missing</option>
+            <option ${r.status==='Investigation'?'selected':''}>Investigation</option>
+            <option ${r.status==='Found'?'selected':''}>Found</option>
+          </select>
+          <button id="updateStatusBtn">Update</button>
+          ${canVerify && !r.verifiedByAuthority ? `<button id="verifyBtn" class="btn secondary">Mark Verified</button>` : ''}
+        </div>
+      ` : ''}
+    </div>
+
+    <div class="card">
+      <h2>Case Timeline</h2>
+      <ul class="timeline">
+        ${r.statusHistory.map(h => `<li><b>${h.status}</b> — ${new Date(h.at).toLocaleString()} <span style="color:#6b6b6f">by ${h.by}</span></li>`).join('')}
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Report a Sighting</h2>
+      <div id="sightMsg"></div>
+      <form id="sightingForm">
+        <div class="row">
+          <div><label>Your name</label><input type="text" id="reporterName"></div>
+          <div><label>Your phone</label><input type="text" id="reporterPhone"></div>
+        </div>
+        <div class="row">
+          <div><label>Latitude</label><input type="number" step="any" id="sLat" required></div>
+          <div><label>Longitude</label><input type="number" step="any" id="sLng" required></div>
+        </div>
+        <button type="button" class="btn secondary" id="useLoc">📍 Use my current location</button>
+        <div><label>Note</label><textarea id="sNote" placeholder="What did you see?"></textarea></div>
+        <div><label>Photo (optional)</label><input type="file" id="sPhoto" accept="image/*"></div>
+        <button type="submit">Submit Sighting</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Sightings (${sightings.length})</h2>
+      ${sightings.map(s => `
+        <div style="border-bottom:1px solid #eee;padding:8px 0">
+          <p><b>${s.reporterName}</b> — ${new Date(s.seenAt).toLocaleString()}</p>
+          <p>${s.note || ''}</p>
+          <p style="font-size:0.8rem;color:#6b6b6f">📍 ${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</p>
+          ${s.photo ? `<img src="${s.photo}" style="max-width:200px;border-radius:8px">` : ''}
+        </div>
+      `).join('') || '<p style="color:#6b6b6f">No sightings reported yet.</p>'}
+    </div>
+  `;
+
+  document.getElementById('updateStatusBtn')?.addEventListener('click', async () => {
+    try {
+      await apiRequest(`/api/reports/${id}/status`, { method: 'PATCH', body: { status: document.getElementById('statusSelect').value } });
+      load();
+    } catch (err) { alert(err.message); }
+  });
+  document.getElementById('verifyBtn')?.addEventListener('click', async () => {
+    try { await apiRequest(`/api/reports/${id}/verify`, { method: 'PATCH' }); load(); } catch (err) { alert(err.message); }
+  });
+  document.getElementById('useLoc')?.addEventListener('click', () => {
+    navigator.geolocation.getCurrentPosition(pos => {
+      document.getElementById('sLat').value = pos.coords.latitude;
+      document.getElementById('sLng').value = pos.coords.longitude;
+    });
+  });
+  document.getElementById('sightingForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append('reportId', id);
+    fd.append('lat', document.getElementById('sLat').value);
+    fd.append('lng', document.getElementById('sLng').value);
+    fd.append('note', document.getElementById('sNote').value);
+    fd.append('reporterName', document.getElementById('reporterName').value);
+    fd.append('reporterPhone', document.getElementById('reporterPhone').value);
+    const photo = document.getElementById('sPhoto').files[0];
+    if (photo) fd.append('photo', photo);
+    try {
+      await apiRequest('/api/sightings', { method: 'POST', body: fd, isForm: true });
+      load();
+    } catch (err) {
+      document.getElementById('sightMsg').innerHTML = `<div class="msg error">${err.message}</div>`;
+    }
+  });
+}
+load();
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>
