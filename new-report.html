@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Report Missing Person — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="container" style="max-width:560px">
+  <div class="card">
+    <h1>Report a Missing Person</h1>
+    <div id="msg"></div>
+    <form id="reportForm">
+      <div class="row">
+        <div><label>Full Name</label><input type="text" id="fullName" required></div>
+        <div><label>Age</label><input type="number" id="age" min="0"></div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Gender</label>
+          <select id="gender"><option>Male</option><option>Female</option><option>Other</option></select>
+        </div>
+        <div><label>Height</label><input type="text" id="height" placeholder="e.g. 5'4&quot;"></div>
+      </div>
+      <div><label>Distinguishing marks / tattoo</label><input type="text" id="tattoo" placeholder="e.g. scar on left arm"></div>
+      <div><label>Description</label><textarea id="description" placeholder="Clothing, circumstances, health condition, etc."></textarea></div>
+      <div><label>Last seen location (text)</label><input type="text" id="lastSeenLocation" required placeholder="e.g. Mirpur-10, Dhaka"></div>
+      <div class="row">
+        <div><label>Last seen latitude</label><input type="number" step="any" id="lastSeenLat" placeholder="23.8067"></div>
+        <div><label>Last seen longitude</label><input type="number" step="any" id="lastSeenLng" placeholder="90.3667"></div>
+      </div>
+      <button type="button" class="btn secondary" id="useMyLocation">📍 Use my current location</button>
+      <div><label>Photos / video</label><input type="file" id="media" accept="image/*,video/*" multiple></div>
+      <button type="submit">Submit Report</button>
+    </form>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script>
+if (!Auth.isLoggedIn()) window.location.href = 'login.html';
+
+document.getElementById('useMyLocation').addEventListener('click', () => {
+  if (!navigator.geolocation) return alert('Geolocation not supported by this browser');
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('lastSeenLat').value = pos.coords.latitude;
+    document.getElementById('lastSeenLng').value = pos.coords.longitude;
+  }, () => alert('Could not get location'));
+});
+
+document.getElementById('reportForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.innerHTML = '';
+  const fd = new FormData();
+  ['fullName','age','gender','height','tattoo','description','lastSeenLocation','lastSeenLat','lastSeenLng']
+    .forEach(id => fd.append(id, document.getElementById(id).value));
+  Array.from(document.getElementById('media').files).forEach(f => fd.append('media', f));
+
+  try {
+    const report = await apiRequest('/api/reports', { method: 'POST', body: fd, isForm: true });
+    window.location.href = `report-detail.html?id=${report.id}`;
+  } catch (err) {
+    msg.innerHTML = `<div class="msg error">${err.message}</div>`;
+  }
+});
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>

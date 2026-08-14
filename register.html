@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Register — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<div class="container" style="max-width:480px">
+  <div class="card">
+    <h1>Create Account</h1>
+    <div id="msg"></div>
+    <form id="regForm">
+      <div>
+        <label>Full Name</label>
+        <input type="text" id="name" required>
+      </div>
+      <div class="row">
+        <div>
+          <label>NID Number</label>
+          <input type="text" id="nid" required>
+        </div>
+        <div>
+          <label>Phone</label>
+          <input type="text" id="phone" required>
+        </div>
+      </div>
+      <div>
+        <label>Password</label>
+        <input type="password" id="password" required minlength="6">
+      </div>
+      <div>
+        <label>Role</label>
+        <select id="role">
+          <option value="family">Family</option>
+          <option value="volunteer">Volunteer</option>
+          <option value="public">General Public</option>
+          <option value="police">Police</option>
+          <option value="hospital">Hospital</option>
+        </select>
+      </div>
+      <div>
+        <label>Face Photo (for face verification)</label>
+        <input type="file" id="facePhoto" accept="image/*" required>
+      </div>
+      <button type="submit">Register</button>
+    </form>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script>
+document.getElementById('regForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.innerHTML = '';
+  const fd = new FormData();
+  fd.append('name', document.getElementById('name').value);
+  fd.append('nid', document.getElementById('nid').value);
+  fd.append('phone', document.getElementById('phone').value);
+  fd.append('password', document.getElementById('password').value);
+  fd.append('role', document.getElementById('role').value);
+  const file = document.getElementById('facePhoto').files[0];
+  if (file) fd.append('facePhoto', file);
+
+  try {
+    const data = await apiRequest('/api/auth/register', { method: 'POST', body: fd, isForm: true });
+    Auth.setSession(data.token, data.user);
+    window.location.href = 'dashboard.html';
+  } catch (err) {
+    msg.innerHTML = `<div class="msg error">${err.message}</div>`;
+  }
+});
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>

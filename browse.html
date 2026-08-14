@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Browse Cases — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+
+<div class="container">
+  <h1>Browse Active Cases</h1>
+  <p>Search and filter every open report on the network.</p>
+
+  <div class="card">
+    <form id="searchForm" class="row" style="align-items:flex-end">
+      <div>
+        <label>Name</label>
+        <input type="text" id="f_name" placeholder="e.g. Rahim">
+      </div>
+      <div>
+        <label>Location</label>
+        <input type="text" id="f_location" placeholder="e.g. Mirpur">
+      </div>
+      <div>
+        <label>Min age</label>
+        <input type="number" id="f_minAge" min="0">
+      </div>
+      <div>
+        <label>Max age</label>
+        <input type="number" id="f_maxAge" min="0">
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="f_status">
+          <option value="">Any</option>
+          <option>Missing</option>
+          <option>Investigation</option>
+          <option>Found</option>
+        </select>
+      </div>
+      <div style="flex:0 0 auto"><button type="submit">Search</button></div>
+    </form>
+  </div>
+
+  <div id="resultsInfo" style="color:#6b6b6f;margin-bottom:8px"></div>
+  <div class="grid" id="results"></div>
+</div>
+
+<footer>Missing Person Network — Project Proposal Prototype · Nafisa Nasrin (242-35-063)</footer>
+
+<script src="js/api.js"></script>
+<script>
+async function loadReports(params = {}) {
+  const qs = new URLSearchParams(params).toString();
+  const reports = await apiRequest('/api/reports' + (qs ? `?${qs}` : ''));
+  const results = document.getElementById('results');
+  const info = document.getElementById('resultsInfo');
+  info.textContent = `${reports.length} case(s) found`;
+  results.innerHTML = reports.map(r => `
+    <a class="report-card" href="report-detail.html?id=${r.id}">
+      <img src="${r.media && r.media[0] ? r.media[0] : ''}" onerror="this.style.display='none'">
+      <div class="body">
+        <h3>${r.fullName}</h3>
+        <p>Age: ${r.age ?? '—'} · ${r.gender ?? ''}</p>
+        <p>📍 ${r.lastSeenLocation}</p>
+        <span class="badge ${r.status}">${r.status}</span>
+      </div>
+    </a>
+  `).join('') || '<p>No matching cases.</p>';
+}
+
+document.getElementById('searchForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  loadReports({
+    name: document.getElementById('f_name').value,
+    location: document.getElementById('f_location').value,
+    minAge: document.getElementById('f_minAge').value,
+    maxAge: document.getElementById('f_maxAge').value,
+    status: document.getElementById('f_status').value
+  });
+});
+
+loadReports();
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>

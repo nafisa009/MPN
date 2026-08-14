@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — MPN</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+
+<div class="container">
+  <h1 id="greeting">Welcome back 👋</h1>
+  <p>Here's what's happening on the network right now.</p>
+
+  <div class="tile-grid" style="margin-bottom:24px">
+    <a class="tile amber" href="new-report.html">
+      <div class="icon">🧭</div>
+      <h3>Report Missing</h3>
+      <p>File a new case with photos and last-seen location.</p>
+    </a>
+    <a class="tile" href="browse.html">
+      <div class="icon">🔎</div>
+      <h3>Browse Cases</h3>
+      <p>Search and filter every open report.</p>
+    </a>
+    <a class="tile" href="map.html">
+      <div class="icon">🗺️</div>
+      <h3>Live Map</h3>
+      <p>See last-seen pins, sightings, and proximity alerts.</p>
+    </a>
+    <a class="tile amber" href="ai-match.html">
+      <div class="icon">✨</div>
+      <h3>AI Face Match</h3>
+      <p>Upload a photo to search it against active cases.</p>
+    </a>
+  </div>
+
+  <div id="verifySection"></div>
+
+  <div class="card">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <h2 style="margin:0">Recent Cases</h2>
+      <a class="btn secondary" href="browse.html">View all →</a>
+    </div>
+    <div class="grid" id="recentReports" style="margin-top:14px"></div>
+  </div>
+</div>
+
+<footer>Missing Person Network — Project Proposal Prototype · Nafisa Nasrin (242-35-063)</footer>
+
+<script src="js/api.js"></script>
+<script>
+if (!Auth.isLoggedIn()) window.location.href = 'login.html';
+const user = Auth.getUser();
+document.getElementById('greeting').textContent = `Welcome back, ${user.name} 👋`;
+
+async function loadDashboard() {
+  const reports = await apiRequest('/api/reports');
+
+  // Role-based verification queue for police/hospital accounts
+  if (['police', 'hospital'].includes(user.role)) {
+    const pending = reports.filter(r => !r.verifiedByAuthority);
+    document.getElementById('verifySection').innerHTML = `
+      <div class="card">
+        <h2>🛡️ Needs Verification (${pending.length})</h2>
+        <div class="grid">
+          ${pending.slice(0, 6).map(r => `
+            <a class="report-card" href="report-detail.html?id=${r.id}">
+              <img src="${r.media?.[0] || ''}" onerror="this.style.display='none'">
+              <div class="body">
+                <h3>${r.fullName}</h3>
+                <p>📍 ${r.lastSeenLocation}</p>
+                <span class="badge ${r.status}">${r.status}</span>
+              </div>
+            </a>
+          `).join('') || '<p>All caught up — nothing pending verification.</p>'}
+        </div>
+      </div>
+    `;
+  }
+
+  const recent = [...reports].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 6);
+  document.getElementById('recentReports').innerHTML = recent.map(r => `
+    <a class="report-card" href="report-detail.html?id=${r.id}">
+      <img src="${r.media?.[0] || ''}" onerror="this.style.display='none'">
+      <div class="body">
+        <h3>${r.fullName}</h3>
+        <p>Age: ${r.age ?? '—'} · ${r.gender ?? ''}</p>
+        <p>📍 ${r.lastSeenLocation}</p>
+        <span class="badge ${r.status}">${r.status}</span>
+      </div>
+    </a>
+  `).join('') || '<p>No cases reported yet — be the first to file one.</p>';
+}
+loadDashboard();
+</script>
+<script src="js/transitions.js"></script>
+</body>
+</html>
